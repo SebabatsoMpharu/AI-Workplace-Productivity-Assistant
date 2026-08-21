@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Workplace Productivity Assistant</title>
+<meta name="description" content="A modern SaaS prototype that helps professionals automate daily work tasks using AI: email generation, meeting summarization, task planning, research, and chat.">
+<style>
+  :root{
+    --brand:#0e9f6e;
+    --brand-dark:#0a7a54;
+    --brand-tint:#e6f7f0;
+    --page:#f9faf8;
+    --surface:#ffffff;
+    --ink:#0b0b0b;
+    --ink-2:#52514e;
+    --muted:#898781;
+    --border:rgba(11,11,11,0.10);
+    --hair:#e1e0d9;
+    --good:#0ca30c;
+    --good-tint:#e7f8e7;
+    --warning:#c98500;
+    --warning-tint:#fdf1da;
+    --critical:#d03b3b;
+    --critical-tint:#fbe7e7;
+    --sidebar:#ffffff;
+    --sidebar-ink:#3f4a43;
+    --sidebar-ink-dim:#7c8a81;
+    --radius:10px;
+    --max:1280px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:var(--page);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;}
+  button{font-family:inherit;cursor:pointer;}
+  :focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
+
+  /* ===== APP SHELL ===== */
+  .app{display:grid;grid-template-columns:250px 1fr;min-height:100vh;}
+
+  /* ---- Sidebar ---- */
+  .sidebar{
+    background:var(--sidebar);color:var(--sidebar-ink);
+    padding:22px 16px;display:flex;flex-direction:column;gap:6px;
+    position:sticky;top:0;height:100vh;overflow-y:auto;
+    border-right:1px solid var(--hair);
+  }
+  .brand{display:flex;align-items:center;gap:10px;padding:6px 8px 22px;}
+  .brand-mark{
+    width:34px;height:34px;border-radius:9px;flex:none;
+    background:linear-gradient(135deg,var(--brand),#4fcf9c);
+    display:flex;align-items:center;justify-content:center;
+    color:#fff;font-weight:800;font-size:15px;
+  }
+  .brand-name{font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.25;}
+  .brand-name small{display:block;font-weight:500;font-size:11px;color:var(--sidebar-ink-dim);}
+
+  .nav-label{
+    font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--sidebar-ink-dim);padding:16px 10px 6px;font-weight:700;
+  }
+  .navlink{
+    display:flex;align-items:center;gap:11px;padding:10px 10px;border-radius:8px;
+    font-size:14px;font-weight:500;color:var(--sidebar-ink);
+    background:transparent;border:none;width:100%;text-align:left;
+    transition:background .15s, color .15s;
+  }
+  .navlink svg{flex:none;opacity:.85;}
+  .navlink:hover{background:var(--brand-tint);color:var(--brand-dark);}
+  .navlink.active{background:var(--brand);color:#fff;}
+  .navlink.active svg{opacity:1;}
+
+  .sidebar-foot{
+    margin-top:auto;padding:14px 10px 4px;border-top:1px solid var(--hair);
+    font-size:11.5px;color:var(--sidebar-ink-dim);line-height:1.5;
+  }
+
+  /* ---- Topbar ---- */
+  .topbar{
+    display:flex;align-items:center;gap:14px;
+    padding:16px 28px;border-bottom:1px solid var(--hair);
+    background:var(--surface);position:sticky;top:0;z-index:20;
+  }
+  .menu-btn{display:none;background:none;border:1px solid var(--border);border-radius:8px;padding:8px;}
+  .page-title{font-size:19px;font-weight:700;}
+  .page-sub{font-size:12.5px;color:var(--muted);margin-top:2px;}
+  .topbar-spacer{flex:1;}
+  .disclaimer-pill{
+    display:flex;align-items:center;gap:7px;
+    background:var(--warning-tint);color:#7a5200;
+    border:1px solid #f0d99b;border-radius:20px;
+    padding:6px 13px;font-size:12px;font-weight:600;white-space:nowrap;
+  }
+  .avatar{
+    width:34px;height:34px;border-radius:50%;background:var(--brand-tint);
+    color:var(--brand-dark);display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:13px;flex:none;
+  }
+
+  main{padding:26px 28px 60px;max-width:var(--max);}
+
+  .view{display:none;}
+  .view.active{display:block;animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+
+  /* ---- Cards / grid ---- */
+  .card{
+    background:var(--surface);border:1px solid var(--hair);border-radius:var(--radius);
+    padding:22px;
+  }
+  .grid{display:grid;gap:18px;}
+  .grid-2{grid-template-columns:1fr 1fr;}
+  .grid-stats{grid-template-columns:repeat(4,1fr);}
+  .grid-features{grid-template-columns:repeat(3,1fr);}
+
+  /* ---- Stat tiles ---- */
+  .stat-tile .stat-label{font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;}
+  .stat-tile .stat-value{font-size:30px;font-weight:800;margin-top:6px;}
+  .stat-tile .stat-delta{font-size:12.5px;margin-top:6px;font-weight:600;}
+  .stat-delta.up{color:var(--good);}
+  .sparkline{display:flex;align-items:flex-end;gap:4px;height:34px;margin-top:14px;}
+  .sparkline i{
+    display:block;flex:1;background:var(--brand);border-radius:3px 3px 1px 1px;
+    opacity:.85;
+  }
+
+  /* ---- Feature cards on dashboard ---- */
+  .feature-card{
+    display:flex;flex-direction:column;gap:10px;cursor:pointer;
+    transition:border-color .15s, transform .15s;
+  }
+  .feature-card:hover{border-color:var(--brand);transform:translateY(-2px);}
+  .feature-icon{
+    width:40px;height:40px;border-radius:9px;background:var(--brand-tint);color:var(--brand-dark);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .feature-card h3{font-size:15.5px;margin:2px 0 0;}
+  .feature-card p{font-size:13px;color:var(--ink-2);margin:0;line-height:1.5;}
+  .feature-card .go{font-size:12.5px;font-weight:700;color:var(--brand);margin-top:auto;}
+
+  h1,h2,h3{margin:0;}
+  h2.section-title{font-size:15px;margin-bottom:14px;}
+
+  /* ---- Forms ---- */
+  label{font-size:13px;font-weight:600;color:var(--ink);display:block;margin-bottom:6px;}
+  .field{margin-bottom:16px;}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:5px;}
+  input[type=text], input[type=date], textarea, select{
+    width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;
+    font-size:13.5px;font-family:inherit;background:var(--surface);color:var(--ink);
+  }
+  textarea{resize:vertical;min-height:90px;line-height:1.5;}
+  input:focus, textarea:focus, select:focus{border-color:var(--brand);}
+  .row-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:11px 20px;border-radius:8px;border:none;font-size:13.5px;font-weight:700;
+    transition:.15s;
+  }
+  .btn-primary{background:var(--brand);color:#fff;}
+  .btn-primary:hover{background:var(--brand-dark);}
+  .btn-primary:disabled{background:#9ed6bc;cursor:not-allowed;}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--ink);}
+  .btn-ghost:hover{border-color:var(--brand);color:var(--brand);}
+  .btn-sm{padding:7px 13px;font-size:12.5px;}
+
+  .spinner{
+    width:15px;height:15px;border-radius:50%;
+    border:2px solid rgba(255,255,255,.4);border-top-color:#fff;
+    animation:spin .7s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* ---- Output / disclaimer ---- */
+  .output{
+    margin-top:20px;border-top:1px dashed var(--hair);padding-top:18px;
+  }
+  .output.empty{display:none;}
+  .disclaimer-note{
+    display:flex;gap:9px;align-items:flex-start;
+    background:var(--warning-tint);border:1px solid #f0d99b;border-radius:8px;
+    padding:10px 13px;font-size:12px;color:#7a5200;margin-top:16px;
+  }
+  .badge{
+    display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;
+    padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:.02em;
+  }
+  .badge.high{background:var(--critical-tint);color:var(--critical);}
+  .badge.medium{background:var(--warning-tint);color:var(--warning);}
+  .badge.low{background:var(--good-tint);color:var(--good);}
+
+  details.prompt-toggle{
+    margin-top:16px;border:1px solid var(--hair);border-radius:8px;padding:0;overflow:hidden;
+  }
+  details.prompt-toggle summary{
+    padding:10px 13px;font-size:12.5px;font-weight:700;color:var(--ink-2);cursor:pointer;
+    list-style:none;display:flex;align-items:center;gap:7px;
+  }
+  details.prompt-toggle summary::-webkit-details-marker{display:none;}
+  details.prompt-toggle[open] summary{border-bottom:1px solid var(--hair);}
+  .prompt-body{
+    background:#faf9f6;padding:13px;font-family:ui-monospace,Consolas,monospace;
+    font-size:11.5px;line-height:1.6;color:var(--ink-2);white-space:pre-wrap;
+  }
+
+  .email-out{background:#faf9f6;border:1px solid var(--hair);border-radius:8px;padding:16px;}
+  .email-out .subj{font-weight:700;font-size:13.5px;margin-bottom:10px;}
+  .email-out .body{font-size:13.5px;line-height:1.7;white-space:pre-wrap;color:var(--ink);}
+
+  ul.clean{list-style:none;margin:0;padding:0;}
+  ul.clean li{
+    display:flex;gap:9px;padding:9px 0;border-top:1px solid var(--hair);font-size:13.5px;line-height:1.55;
+  }
+  ul.clean li:first-child{border-top:none;}
+  ul.clean li svg{flex:none;margin-top:3px;color:var(--brand);}
+
+  table.plan{width:100%;border-collapse:collapse;font-size:13.5px;}
+  table.plan th{
+    text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;
+    color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--hair);
+  }
+  table.plan td{padding:11px 10px;border-bottom:1px solid var(--hair);vertical-align:top;}
+  table.plan tr:last-child td{border-bottom:none;}
+  .task-input-row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end;}
+
+  .chat-window{
+    height:420px;overflow-y:auto;border:1px solid var(--hair);border-radius:8px;
+    padding:16px;background:#faf9f6;display:flex;flex-direction:column;gap:12px;
+  }
+  .msg{max-width:74%;padding:10px 14px;border-radius:12px;font-size:13.5px;line-height:1.55;}
+  .msg.user{align-self:flex-end;background:var(--brand);color:#fff;border-bottom-right-radius:3px;}
+  .msg.bot{align-self:flex-start;background:#fff;border:1px solid var(--hair);border-bottom-left-radius:3px;}
+  .msg.bot.typing{color:var(--muted);font-style:italic;}
+  .chat-input-row{display:flex;gap:10px;margin-top:14px;}
+  .chat-input-row input{flex:1;}
+
+  .remove-btn{background:none;border:none;color:var(--muted);padding:4px;border-radius:6px;}
+  .remove-btn:hover{color:var(--critical);background:var(--critical-tint);}
+
+  @media (max-width:980px){
+    .grid-features{grid-template-columns:1fr 1fr;}
+    .grid-stats{grid-template-columns:1fr 1fr;}
+  }
+  @media (max-width:860px){
+    .app{grid-template-columns:1fr;}
+    .sidebar{
+      position:fixed;inset:0 25% 0 0;z-index:50;transform:translateX(-100%);
+      transition:transform .2s;box-shadow:20px 0 40px rgba(0,0,0,.25);
+    }
+    .sidebar.open{transform:translateX(0);}
+    .menu-btn{display:flex;align-items:center;justify-content:center;}
+    .grid-2, .row-2, .row-3{grid-template-columns:1fr;}
+    .grid-features{grid-template-columns:1fr;}
+    .grid-stats{grid-template-columns:1fr 1fr;}
+    main{padding:20px 16px 50px;}
+    .topbar{padding:14px 16px;}
+    .disclaimer-pill span.long{display:none;}
+    .task-input-row{grid-template-columns:1fr;}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">AI</div>
+      <div class="brand-name">Workplace Assistant<small>Productivity, automated</small></div>
+    </div>
+
+    <div class="nav-label">Overview</div>
+    <button class="navlink active" data-view="dashboard">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      Dashboard
+    </button>
+
+    <div class="nav-label">AI Tools</div>
+    <button class="navlink" data-view="email">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+      Email Generator
+    </button>
+    <button class="navlink" data-view="meeting">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6v4H9z"/><rect x="4" y="7" width="16" height="14" rx="2"/><path d="M8 13h8M8 17h5"/></svg>
+      Meeting Summarizer
+    </button>
+    <button class="navlink" data-view="planner">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l2 2 4-4"/><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18"/></svg>
+      Task Planner
+    </button>
+    <button class="navlink" data-view="research">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      Research Assistant
+    </button>
+    <button class="navlink" data-view="chat">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
+      AI Chatbot
+    </button>
+
+    <div class="sidebar-foot">
+      Prototype build &middot; all AI features run on simulated/mock logic in this demo, no external AI API is called.
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div>
+    <header class="topbar">
+      <button class="menu-btn" id="menuBtn" aria-label="Toggle menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <div>
+        <div class="page-title" id="pageTitle">Dashboard</div>
+        <div class="page-sub" id="pageSub">Your daily AI productivity overview</div>
+      </div>
+      <div class="topbar-spacer"></div>
+      <div class="disclaimer-pill">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        <span class="long">AI-generated content may require human review</span>
+        <span class="short" style="display:none;">Review AI output</span>
+      </div>
+      <div class="avatar">SM</div>
+    </header>
+
+    <main>
+
+      <!-- ================= DASHBOARD ================= -->
+      <section class="view active" id="view-dashboard">
+        <div class="grid grid-stats" style="margin-bottom:18px;">
+          <div class="card stat-tile">
+            <div class="stat-label">Tasks planned</div>
+            <div class="stat-value">18</div>
+            <div class="stat-delta up">+4 vs last week</div>
+          </div>
+          <div class="card stat-tile">
+            <div class="stat-label">Emails drafted</div>
+            <div class="stat-value">27</div>
+            <div class="stat-delta up">+9 vs last week</div>
+          </div>
+          <div class="card stat-tile">
+            <div class="stat-label">Meetings summarized</div>
+            <div class="stat-value">6</div>
+            <div class="stat-delta up">+2 vs last week</div>
+          </div>
+          <div class="card stat-tile">
+            <div class="stat-label">Hours saved (est.)</div>
+            <div class="stat-value">5.4h</div>
+            <div class="sparkline" id="sparkline" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <h2 class="section-title">AI tools</h2>
+        <div class="grid grid-features">
+          <div class="card feature-card" data-view="email">
+            <div class="feature-icon">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+            </div>
+            <h3>Smart Email Generator</h3>
+            <p>Draft polished emails matched to a tone and audience, ready to review and send.</p>
+            <div class="go">Open →</div>
+          </div>
+          <div class="card feature-card" data-view="meeting">
+            <div class="feature-icon">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6v4H9z"/><rect x="4" y="7" width="16" height="14" rx="2"/><path d="M8 13h8M8 17h5"/></svg>
+            </div>
+            <h3>Meeting Notes Summarizer</h3>
+            <p>Paste raw notes and get key points, action items and deadlines pulled out automatically.</p>
+            <div class="go">Open →</div>
+          </div>
+          <div class="card feature-card" data-view="planner">
+            <div class="feature-icon">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l2 2 4-4"/><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18"/></svg>
+            </div>
+            <h3>AI Task Planner</h3>
+            <p>Add your tasks and let the planner prioritise and schedule them into Today / This Week / Later.</p>
+            <div class="go">Open →</div>
+          </div>
+          <div class="card feature-card" data-view="research">
+            <div class="feature-icon">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            </div>
+            <h3>AI Research Assistant</h3>
+            <p>Get a structured starting point, key insights and a summary, for any topic you're exploring.</p>
+            <div class="go">Open →</div>
+          </div>
+          <div class="card feature-card" data-view="chat">
+            <div class="feature-icon">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
+            </div>
+            <h3>AI Chatbot</h3>
+            <p>Ask quick work questions in a chat interface, useful for drafting, brainstorming and quick checks.</p>
+            <div class="go">Open →</div>
+          </div>
+          <div class="card feature-card" style="align-items:flex-start;">
+            <div class="feature-icon" style="background:var(--good-tint);color:var(--good);">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+            </div>
+            <h3>Human-in-the-loop, by design</h3>
+            <p>Every AI output in this prototype is a draft. You review, edit and approve before anything is sent or actioned.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= EMAIL GENERATOR ================= -->
+      <section class="view" id="view-email">
+        <div class="grid grid-2" style="align-items:start;">
+          <div class="card">
+            <h2 class="section-title">Compose brief</h2>
+            <div class="field">
+              <label for="emailContext">What is this email about?</label>
+              <textarea id="emailContext" placeholder="e.g. Letting a client know their project deadline is moving out by one week due to a scope change.">Following up with the hiring manager after my internship interview to thank them and reiterate my interest in the role.</textarea>
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label for="emailTone">Tone</label>
+                <select id="emailTone">
+                  <option>Formal</option>
+                  <option selected>Professional &amp; warm</option>
+                  <option>Friendly</option>
+                  <option>Concise</option>
+                  <option>Persuasive</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="emailAudience">Audience</label>
+                <select id="emailAudience">
+                  <option>Client</option>
+                  <option>Manager</option>
+                  <option selected>Hiring manager / recruiter</option>
+                  <option>Team / colleagues</option>
+                  <option>Vendor / supplier</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="emailName">Your name (for the sign-off)</label>
+              <input type="text" id="emailName" value="Sebabatso Mpharu">
+            </div>
+            <button class="btn btn-primary" id="emailBtn">
+              <span class="btn-label">Generate email</span>
+            </button>
+
+            <details class="prompt-toggle">
+              <summary>View structured prompt used</summary>
+              <div class="prompt-body" id="emailPrompt"></div>
+            </details>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title">Generated draft</h2>
+            <div class="output empty" id="emailOutputWrap">
+              <div class="email-out">
+                <div class="subj" id="emailSubject"></div>
+                <div class="body" id="emailBody"></div>
+              </div>
+              <div style="display:flex;gap:10px;margin-top:14px;">
+                <button class="btn btn-ghost btn-sm" id="emailCopy">Copy to clipboard</button>
+                <button class="btn btn-ghost btn-sm" id="emailRegen">Regenerate</button>
+              </div>
+              <div class="disclaimer-note">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="flex:none;margin-top:1px;"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+                <div>AI-generated content may require human review. Read this draft carefully and edit names, dates and details before sending.</div>
+              </div>
+            </div>
+            <p id="emailEmptyState" style="color:var(--muted);font-size:13.5px;">Fill in the brief and click Generate to see a draft here.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= MEETING SUMMARIZER ================= -->
+      <section class="view" id="view-meeting">
+        <div class="grid grid-2" style="align-items:start;">
+          <div class="card">
+            <h2 class="section-title">Paste your raw notes</h2>
+            <div class="field">
+              <textarea id="meetingNotes" style="min-height:220px;">Team sync - 20 August. Sipho will finalise the budget spreadsheet by Friday. We agreed the client presentation must move to next Tuesday because design assets are not ready. Naledi needs to send the revised timeline to the client by end of day tomorrow. Everyone should review the draft proposal before Thursday's call. Big open question: do we need legal sign-off before we quote the new pricing? Thabo will check with legal and report back by Wednesday. Overall the project is on track but the design workstream is the main risk right now.</textarea>
+            </div>
+            <button class="btn btn-primary" id="meetingBtn">
+              <span class="btn-label">Summarize notes</span>
+            </button>
+            <details class="prompt-toggle">
+              <summary>View structured prompt used</summary>
+              <div class="prompt-body" id="meetingPrompt"></div>
+            </details>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title">Summary</h2>
+            <div class="output empty" id="meetingOutputWrap">
+              <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:8px;">Key points</h3>
+              <ul class="clean" id="meetingKeyPoints"></ul>
+              <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:18px 0 8px;">Action items</h3>
+              <ul class="clean" id="meetingActions"></ul>
+              <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:18px 0 8px;">Deadlines</h3>
+              <ul class="clean" id="meetingDeadlines"></ul>
+              <div class="disclaimer-note">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="flex:none;margin-top:1px;"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+                <div>AI-generated content may require human review. Verify owners and dates against the original notes before acting on them.</div>
+              </div>
+            </div>
+            <p id="meetingEmptyState" style="color:var(--muted);font-size:13.5px;">Paste notes on the left and click Summarize.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TASK PLANNER ================= -->
+      <section class="view" id="view-planner">
+        <div class="card" style="margin-bottom:18px;">
+          <h2 class="section-title">Add a task</h2>
+          <div class="task-input-row">
+            <div class="field" style="margin-bottom:0;">
+              <label for="taskName">Task</label>
+              <input type="text" id="taskName" placeholder="e.g. Finish portfolio certifications section">
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="taskDue">Due date</label>
+              <input type="date" id="taskDue">
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="taskImportance">Importance</label>
+              <select id="taskImportance">
+                <option value="3">High</option>
+                <option value="2" selected>Medium</option>
+                <option value="1">Low</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" id="taskAddBtn" style="height:41px;">Add</button>
+          </div>
+          <table class="plan" style="margin-top:16px;" id="taskListTable">
+            <thead><tr><th>Task</th><th>Due</th><th>Importance</th><th></th></tr></thead>
+            <tbody id="taskListBody"></tbody>
+          </table>
+          <button class="btn btn-primary" id="planBtn" style="margin-top:18px;">
+            <span class="btn-label">Prioritise &amp; schedule</span>
+          </button>
+        </div>
+
+        <div class="card output empty" id="planOutputWrap">
+          <h2 class="section-title">Your schedule</h2>
+          <div class="grid grid-2" style="grid-template-columns:1fr 1fr 1fr;gap:16px;" id="planColumns">
+            <div>
+              <h3 style="font-size:13px;color:var(--critical);margin-bottom:10px;">Today</h3>
+              <ul class="clean" id="planToday"></ul>
+            </div>
+            <div>
+              <h3 style="font-size:13px;color:var(--warning);margin-bottom:10px;">This Week</h3>
+              <ul class="clean" id="planWeek"></ul>
+            </div>
+            <div>
+              <h3 style="font-size:13px;color:var(--good);margin-bottom:10px;">Later</h3>
+              <ul class="clean" id="planLater"></ul>
+            </div>
+          </div>
+          <div class="disclaimer-note">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="flex:none;margin-top:1px;"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+            <div>AI-generated content may require human review. This schedule is a starting suggestion, adjust it to fit your real calendar and workload.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= RESEARCH ASSISTANT ================= -->
+      <section class="view" id="view-research">
+        <div class="grid grid-2" style="align-items:start;">
+          <div class="card">
+            <h2 class="section-title">Research brief</h2>
+            <div class="field">
+              <label for="researchTopic">Topic</label>
+              <input type="text" id="researchTopic" value="Remote hiring best practices for internship programmes">
+            </div>
+            <div class="field">
+              <label for="researchFocus">Focus / angle (optional)</label>
+              <textarea id="researchFocus" placeholder="e.g. focus on candidate experience and time-to-hire">What matters most for early-career candidates during the process.</textarea>
+            </div>
+            <button class="btn btn-primary" id="researchBtn">
+              <span class="btn-label">Research topic</span>
+            </button>
+            <details class="prompt-toggle">
+              <summary>View structured prompt used</summary>
+              <div class="prompt-body" id="researchPrompt"></div>
+            </details>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title">Insights &amp; summary</h2>
+            <div class="output empty" id="researchOutputWrap">
+              <div style="background:var(--brand-tint);border:1px solid #b9e6d1;border-radius:8px;padding:10px 13px;font-size:12px;color:var(--brand-dark);margin-bottom:16px;font-weight:600;">
+                Illustrative sample output for this prototype, not live research. Connect a real search/LLM API for factual, current results.
+              </div>
+              <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:8px;">Key insights</h3>
+              <ul class="clean" id="researchInsights"></ul>
+              <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:18px 0 8px;">Summary</h3>
+              <p id="researchSummary" style="font-size:13.5px;line-height:1.7;"></p>
+              <div class="disclaimer-note">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="flex:none;margin-top:1px;"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+                <div>AI-generated content may require human review. Verify any facts or figures against primary sources before relying on them.</div>
+              </div>
+            </div>
+            <p id="researchEmptyState" style="color:var(--muted);font-size:13.5px;">Describe a topic and click Research topic.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CHATBOT ================= -->
+      <section class="view" id="view-chat">
+        <div class="card" style="max-width:760px;">
+          <h2 class="section-title">AI Chatbot <span style="font-weight:500;color:var(--muted);">— demo assistant, responses are simulated</span></h2>
+          <div class="chat-window" id="chatWindow">
+            <div class="msg bot">Hi Sebabatso, I'm your workplace assistant. Ask me to draft something, plan your day, or just think out loud, this is a simulated demo, but I'll respond helpfully.</div>
+          </div>
+          <div class="chat-input-row">
+            <input type="text" id="chatInput" placeholder="Type a message…">
+            <button class="btn btn-primary" id="chatSend">Send</button>
+          </div>
+          <div class="disclaimer-note">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="flex:none;margin-top:1px;"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+            <div>AI-generated content may require human review before you act on it.</div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   NAVIGATION
+============================================================ */
+const views = ["dashboard","email","meeting","planner","research","chat"];
+const titles = {
+  dashboard: ["Dashboard","Your daily AI productivity overview"],
+  email: ["Smart Email Generator","Draft tone- and audience-matched emails in seconds"],
+  meeting: ["Meeting Notes Summarizer","Turn raw notes into key points, actions and deadlines"],
+  planner: ["AI Task Planner","Prioritise and schedule your workload"],
+  research: ["AI Research Assistant","Get a structured starting point on any topic"],
+  chat: ["AI Chatbot","A simulated assistant for quick work questions"],
+};
+
+function setView(name){
+  views.forEach(v=>{
+    document.getElementById('view-'+v).classList.toggle('active', v===name);
+  });
+  document.querySelectorAll('.navlink').forEach(b=>{
+    b.classList.toggle('active', b.dataset.view===name);
+  });
+  document.getElementById('pageTitle').textContent = titles[name][0];
+  document.getElementById('pageSub').textContent = titles[name][1];
+  document.getElementById('sidebar').classList.remove('open');
+  window.scrollTo({top:0, behavior:'instant'});
+}
+
+document.querySelectorAll('[data-view]').forEach(el=>{
+  el.addEventListener('click', ()=> setView(el.dataset.view));
+});
+document.getElementById('menuBtn').addEventListener('click', ()=>{
+  document.getElementById('sidebar').classList.toggle('open');
+});
+
+/* ============================================================
+   DASHBOARD SPARKLINE (decorative stat visual)
+============================================================ */
+(function sparkline(){
+  const el = document.getElementById('sparkline');
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const values = [1.2,0.6,1.8,0.9,2.1,0.4,0.8]; // hours saved per day (sample)
+  const max = Math.max(...values);
+  values.forEach((v,i)=>{
+    const bar = document.createElement('i');
+    bar.style.height = Math.max(10, (v/max)*100) + '%';
+    bar.title = days[i] + ': ' + v + 'h saved (sample data)';
+    el.appendChild(bar);
+  });
+})();
+
+/* ============================================================
+   Shared helper: loading state on a button
+============================================================ */
+function withLoading(btn, ms, fn){
+  const label = btn.querySelector('.btn-label');
+  const original = label.textContent;
+  btn.disabled = true;
+  label.innerHTML = '';
+  const spinner = document.createElement('span');
+  spinner.className = 'spinner';
+  label.appendChild(spinner);
+  label.appendChild(document.createTextNode(' Generating…'));
+  setTimeout(()=>{
+    fn();
+    btn.disabled = false;
+    label.textContent = original;
+  }, ms);
+}
+
+/* ============================================================
+   1) SMART EMAIL GENERATOR
+   Structured prompt: role + task + tone/audience variables + format
+============================================================ */
+function buildEmailPrompt(context, tone, audience, name){
+  return `SYSTEM: You are a professional workplace writing assistant.
+TASK: Draft a concise email based on the brief below.
+CONTEXT: ${context}
+TONE: ${tone}
+AUDIENCE: ${audience}
+CONSTRAINTS:
+ - Keep it under 150 words
+ - One clear ask or next step
+ - Sign off as "${name}"
+FORMAT: Return a Subject line, then the email body.`;
+}
+
+const emailTemplates = {
+  "Hiring manager / recruiter": (ctx,name)=>({
+    subject: "Thank you, following up on our interview",
+    body: `Hi [Name],\n\nThank you for taking the time to speak with me. ${ctx}\n\nI really enjoyed learning more about the role and the team, and I'm even more enthusiastic about the opportunity after our conversation. Please let me know if there's anything further you need from me at this stage.\n\nLooking forward to hearing from you.\n\nBest regards,\n${name}`
+  }),
+  "Client": (ctx,name)=>({
+    subject: "Update on your project",
+    body: `Hi [Client name],\n\n${ctx}\n\nI wanted to flag this early so it doesn't come as a surprise, and I'm happy to walk through the details on a call if useful. Please let me know if this works on your end.\n\nBest regards,\n${name}`
+  }),
+  "Manager": (ctx,name)=>({
+    subject: "Quick update",
+    body: `Hi [Manager's name],\n\n${ctx}\n\nLet me know if you'd like more detail or if you see it differently, happy to discuss further.\n\nThanks,\n${name}`
+  }),
+  "Team / colleagues": (ctx,name)=>({
+    subject: "Heads up on this",
+    body: `Hi team,\n\n${ctx}\n\nShout if anything here doesn't match what you're seeing on your end.\n\nThanks,\n${name}`
+  }),
+  "Vendor / supplier": (ctx,name)=>({
+    subject: "Following up",
+    body: `Hi [Vendor contact],\n\n${ctx}\n\nCould you confirm by end of week so we can plan around it? Appreciate your help.\n\nBest regards,\n${name}`
+  }),
+};
+
+document.getElementById('emailBtn').addEventListener('click', ()=>{
+  const btn = document.getElementById('emailBtn');
+  withLoading(btn, 900, ()=>{
+    const ctx = document.getElementById('emailContext').value.trim() || "Following up on our last conversation.";
+    const tone = document.getElementById('emailTone').value;
+    const audience = document.getElementById('emailAudience').value;
+    const name = document.getElementById('emailName').value.trim() || "Your name";
+
+    document.getElementById('emailPrompt').textContent = buildEmailPrompt(ctx, tone, audience, name);
+
+    const tpl = emailTemplates[audience] || emailTemplates["Manager"];
+    const { subject, body } = tpl(ctx, name);
+    document.getElementById('emailSubject').textContent = "Subject: " + subject;
+    document.getElementById('emailBody').textContent = body;
+
+    document.getElementById('emailOutputWrap').classList.remove('empty');
+    document.getElementById('emailEmptyState').style.display = 'none';
+  });
+});
+document.getElementById('emailRegen').addEventListener('click', ()=> document.getElementById('emailBtn').click());
+document.getElementById('emailCopy').addEventListener('click', ()=>{
+  const text = document.getElementById('emailSubject').textContent + "\n\n" + document.getElementById('emailBody').textContent;
+  navigator.clipboard?.writeText(text);
+  const btn = document.getElementById('emailCopy');
+  const old = btn.textContent; btn.textContent = 'Copied!';
+  setTimeout(()=> btn.textContent = old, 1400);
+});
+
+/* ============================================================
+   2) MEETING NOTES SUMMARIZER
+   Lightweight local heuristic (no external API): splits notes into
+   sentences and classifies each as an action item, a deadline, or a
+   general key point, based on simple keyword/pattern matching.
+============================================================ */
+function buildMeetingPrompt(notes){
+  return `SYSTEM: You are a meeting-notes summarizer for busy professionals.
+TASK: Read the raw notes and extract three sections.
+NOTES: ${notes.slice(0,120)}...
+FORMAT:
+ 1. Key Points (bullet list, neutral summary)
+ 2. Action Items (who owns what)
+ 3. Deadlines (explicit dates/timeframes only)
+CONSTRAINT: Do not invent facts not present in the notes.`;
+}
+
+function summarizeMeeting(notes){
+  const sentences = notes.split(/(?<=[.!?])\s+/).map(s=>s.trim()).filter(Boolean);
+  const actionWords = /\b(will|needs? to|should|must|to check|to send|to finalise|to finalize|to review)\b/i;
+  const dateWords = /\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|end of day|by \w+|next week|this week)\b/i;
+
+  const actions = [], deadlines = [], keyPoints = [];
+  sentences.forEach(s=>{
+    const isAction = actionWords.test(s);
+    const hasDate = dateWords.test(s);
+    if(isAction) actions.push(s);
+    if(hasDate) deadlines.push(s);
+    if(!isAction && !hasDate) keyPoints.push(s);
+  });
+  if(keyPoints.length===0 && sentences.length) keyPoints.push(sentences[0]);
+  return { keyPoints, actions, deadlines };
+}
+
+function fillList(id, items, fallback){
+  const ul = document.getElementById(id);
+  ul.innerHTML = '';
+  const list = items.length ? items : [fallback];
+  list.forEach(t=>{
+    const li = document.createElement('li');
+    li.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg><span></span>`;
+    li.querySelector('span').textContent = t;
+    ul.appendChild(li);
+  });
+}
+
+document.getElementById('meetingBtn').addEventListener('click', ()=>{
+  const btn = document.getElementById('meetingBtn');
+  withLoading(btn, 900, ()=>{
+    const notes = document.getElementById('meetingNotes').value.trim();
+    document.getElementById('meetingPrompt').textContent = buildMeetingPrompt(notes);
+    const { keyPoints, actions, deadlines } = summarizeMeeting(notes);
+    fillList('meetingKeyPoints', keyPoints, "No general notes detected, try pasting fuller meeting notes.");
+    fillList('meetingActions', actions, "No clear action items detected in this text.");
+    fillList('meetingDeadlines', deadlines, "No explicit deadlines detected in this text.");
+    document.getElementById('meetingOutputWrap').classList.remove('empty');
+    document.getElementById('meetingEmptyState').style.display = 'none';
+  });
+});
+
+/* ============================================================
+   3) AI TASK PLANNER
+============================================================ */
+let tasks = [];
+
+function renderTaskList(){
+  const body = document.getElementById('taskListBody');
+  body.innerHTML = '';
+  tasks.forEach((t,i)=>{
+    const tr = document.createElement('tr');
+    const badgeClass = t.importance===3 ? 'high' : t.importance===2 ? 'medium' : 'low';
+    const badgeLabel = t.importance===3 ? 'High' : t.importance===2 ? 'Medium' : 'Low';
+    tr.innerHTML = `<td>${t.name}</td><td>${t.due || '—'}</td><td><span class="badge ${badgeClass}">${badgeLabel}</span></td>
+      <td><button class="remove-btn" data-i="${i}" aria-label="Remove task">✕</button></td>`;
+    body.appendChild(tr);
+  });
+  body.querySelectorAll('.remove-btn').forEach(b=>{
+    b.addEventListener('click', ()=>{ tasks.splice(+b.dataset.i,1); renderTaskList(); });
+  });
+}
+
+document.getElementById('taskAddBtn').addEventListener('click', ()=>{
+  const name = document.getElementById('taskName').value.trim();
+  if(!name) return;
+  const due = document.getElementById('taskDue').value;
+  const importance = +document.getElementById('taskImportance').value;
+  tasks.push({name, due, importance});
+  document.getElementById('taskName').value = '';
+  document.getElementById('taskDue').value = '';
+  renderTaskList();
+});
+
+// seed with example tasks so the planner isn't empty on first view
+tasks = [
+  {name:"Finish portfolio certifications section", due: "", importance: 3},
+  {name:"Reply to CAPACITI mentor email", due: "", importance: 2},
+  {name:"Read one chapter of Law of Evidence", due: "", importance: 1},
+];
+renderTaskList();
+
+document.getElementById('planBtn').addEventListener('click', ()=>{
+  const btn = document.getElementById('planBtn');
+  withLoading(btn, 800, ()=>{
+    const today = [], week = [], later = [];
+    const now = new Date('2026-08-20');
+    tasks.forEach(t=>{
+      let score = t.importance;
+      let bucket = 'later';
+      if(t.due){
+        const d = new Date(t.due);
+        const days = Math.ceil((d-now)/(1000*60*60*24));
+        if(days<=1) bucket='today';
+        else if(days<=7) bucket='week';
+        else bucket='later';
+      } else {
+        bucket = t.importance===3 ? 'today' : t.importance===2 ? 'week' : 'later';
+      }
+      const badgeClass = t.importance===3 ? 'high' : t.importance===2 ? 'medium' : 'low';
+      const badgeLabel = t.importance===3 ? 'High' : t.importance===2 ? 'Medium' : 'Low';
+      const html = `<span class="badge ${badgeClass}" style="margin-right:8px;">${badgeLabel}</span>${t.name}${t.due ? ' <span style="color:var(--muted);">('+t.due+')</span>' : ''}`;
+      if(bucket==='today') today.push(html);
+      else if(bucket==='week') week.push(html);
+      else later.push(html);
+    });
+    const put = (id, arr, empty) => {
+      const ul = document.getElementById(id); ul.innerHTML='';
+      (arr.length?arr:[empty]).forEach(h=>{
+        const li = document.createElement('li'); li.innerHTML = h; ul.appendChild(li);
+      });
+    };
+    put('planToday', today, 'Nothing urgent, enjoy the breathing room.');
+    put('planWeek', week, 'Nothing scheduled this week yet.');
+    put('planLater', later, 'Nothing parked for later.');
+    document.getElementById('planOutputWrap').classList.remove('empty');
+  });
+});
+
+/* ============================================================
+   4) AI RESEARCH ASSISTANT (clearly-labelled sample output)
+============================================================ */
+function buildResearchPrompt(topic, focus){
+  return `SYSTEM: You are a research assistant producing a structured brief.
+TASK: Research the topic below and return insights and a summary.
+TOPIC: ${topic}
+FOCUS: ${focus || 'general overview'}
+FORMAT:
+ 1. 4-5 key insights (bullet list)
+ 2. A 2-3 sentence summary
+CONSTRAINT: Cite uncertainty where relevant; do not fabricate statistics.`;
+}
+
+document.getElementById('researchBtn').addEventListener('click', ()=>{
+  const btn = document.getElementById('researchBtn');
+  withLoading(btn, 1000, ()=>{
+    const topic = document.getElementById('researchTopic').value.trim() || "your topic";
+    const focus = document.getElementById('researchFocus').value.trim();
+    document.getElementById('researchPrompt').textContent = buildResearchPrompt(topic, focus);
+
+    const insights = [
+      `Start by defining what "${topic}" needs to achieve for your specific audience, general best practice rarely transfers directly.`,
+      `Look for two or three credible, recent sources rather than one, then compare where they agree and where they diverge.`,
+      focus ? `Given your focus on "${focus}", prioritise sources that address that angle directly rather than the topic broadly.` : `Narrowing to a specific angle (audience, timeframe, region) usually produces more useful results than a broad search.`,
+      `Note any figures or claims you find as "unverified" until you can confirm them against a primary source.`,
+      `Summarise findings in your own words before presenting them, this is also how you'll be able to explain and defend the summary later.`,
+    ];
+    const summary = `This is a placeholder research summary for "${topic}"${focus ? ', focused on ' + focus.toLowerCase() : ''}. In a production version, this panel would call a real search or research API and cite its sources; for this prototype it demonstrates the intended structure and format only.`;
+
+    fillList('researchInsights', insights, '');
+    document.getElementById('researchSummary').textContent = summary;
+    document.getElementById('researchOutputWrap').classList.remove('empty');
+    document.getElementById('researchEmptyState').style.display = 'none';
+  });
+});
+
+/* ============================================================
+   5) AI CHATBOT (simulated)
+============================================================ */
+const chatWindow = document.getElementById('chatWindow');
+const chatReplies = [
+  "That makes sense, here's a quick way to approach it: break it into 2-3 concrete steps and tackle the smallest one first.",
+  "Good question. I'd suggest drafting a rough version first, then refining it, rather than aiming for a perfect first attempt.",
+  "Noted. Want me to turn that into a short checklist you can work through?",
+  "That's a reasonable plan. One thing worth double-checking: does anyone else need to review this before it goes out?",
+  "Happy to help think that through, what's the outcome you're aiming for here?",
+];
+let chatIdx = 0;
+
+function addMsg(text, who){
+  const div = document.createElement('div');
+  div.className = 'msg ' + who;
+  div.textContent = text;
+  chatWindow.appendChild(div);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+  return div;
+}
+
+function sendChat(){
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if(!text) return;
+  addMsg(text, 'user');
+  input.value = '';
+  const typing = addMsg('Typing…', 'bot typing');
+  setTimeout(()=>{
+    typing.remove();
+    addMsg(chatReplies[chatIdx % chatReplies.length], 'bot');
+    chatIdx++;
+  }, 700);
+}
+document.getElementById('chatSend').addEventListener('click', sendChat);
+document.getElementById('chatInput').addEventListener('keydown', e=>{ if(e.key==='Enter') sendChat(); });
+</script>
+
+</body>
+</html>
